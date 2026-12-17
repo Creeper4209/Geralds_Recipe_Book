@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <title>Chef Creeper — Ingredients</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #000;
+      color: #fff;
+      min-height: 100vh;
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom));
+    }
+    .container { max-width: 520px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #333;
+      color: #aaa;
+    }
+    .badge.online { border-color: #2ecc71; color: #2ecc71; }
+    .card {
+      background: #0d0d0d;
+      border: 1px solid #222;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    label { display: block; font-size: 0.8rem; color: #aaa; margin-bottom: 6px; }
+    input, textarea {
+      width: 100%;
+      background: #000;
+      color: #fff;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: #fff; }
+    textarea { min-height: 90px; resize: vertical; }
+    button {
+      width: 100%;
+      padding: 13px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #fff;
+      color: #000;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: #1a1a1a;
+      color: #fff;
+      border: 1px solid #333;
+      margin-top: 8px;
+    }
+    button.danger {
+      background: transparent;
+      color: #ff5c5c;
+      border: 1px solid #4a2020;
+      margin-top: 8px;
+    }
+    .row { display: flex; gap: 8px; }
+    .row button { flex: 1; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(10, 10, 10, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid #222;
+      display: flex;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+    .nav button {
+      flex: 1;
+      background: transparent;
+      color: #777;
+      padding: 8px;
+      font-size: 0.85rem;
+      border-radius: 8px;
+    }
+    .nav button.active { color: #fff; background: #1a1a1a; }
+    .ing-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #1a1a1a;
+      font-size: 0.95rem;
+    }
+    .ing-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: #fff;
+    }
+    .ing-item.done span { text-decoration: line-through; color: #666; }
+    .step-item {
+      padding: 8px 0;
+      font-size: 0.92rem;
+      color: #ddd;
+      line-height: 1.45;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .recipe-item {
+      background: #0d0d0d;
+      border: 1px solid #222;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .recipe-item h3 { font-size: 1rem; margin-bottom: 4px; }
+    .recipe-meta { font-size: 0.78rem; color: #777; margin-bottom: 10px; }
+    .status { font-size: 0.85rem; color: #aaa; margin-top: 10px; text-align: center; }
+    .status.error { color: #ff6b6b; }
+    .status.ok { color: #2ecc71; }
+    .muted { font-size: 0.82rem; color: #888; margin-bottom: 10px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Chef Creeper</h1>
+      <span id="syncBadge" class="badge">Local only</span>
+    </header>
+
+    <!-- EXTRACT TAB -->
+    <section id="tab-extract" class="tab-panel active">
+      <div class="card">
+        <label for="videoUrl">Video link (TikTok, Reels, Shorts)</label>
+        <input id="videoUrl" type="url" placeholder="Paste video link here..." />
+        <label for="captionText">Caption / recipe description (paste if available)</label>
+        <textarea id="captionText" placeholder="Paste the video caption, description, or ingredients list here for best accuracy..."></textarea>
+        <button id="extractBtn">Extract Ingredients</button>
+        <div id="extractStatus" class="status"></div>
+      </div>
+
+      <div id="resultCard" class="card" style="display:none;">
+        <h2 id="resTitle" style="font-size:1.15rem; margin-bottom:12px;"></h2>
+        <div style="font-size:0.8rem; color:#888; margin-bottom:6px; text-transform:uppercase;">Ingredients</div>
+        <div id="resIngredients"></div>
+        <div style="font-size:0.8rem; color:#888; margin:16px 0 6px; text-transform:uppercase;">Steps</div>
+        <div id="resSteps"></div>
+        <div class="row" style="margin-top:14px;">
+          <button id="saveRecipeBtn">Save Recipe</button>
+          <button id="copyMdBtn" class="secondary" style="margin-top:0;">Copy .md</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAVED TAB -->
+    <section id="tab-saved" class="tab-panel">
+      <div id="savedList"></div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <h2 style="font-size:1rem; margin-bottom:6px;">Gemini API Key</h2>
+        <p class="muted">Stored only on this device. Get your free key from Google AI Studio.</p>
+        <input id="geminiKeyInput" type="password" placeholder="AIza..." />
+        <button id="saveKeyBtn">Save API Key</button>
+        <div id="keyStatus" class="status"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:1rem; margin-bottom:6px;">Cloud Sync (Firebase)</h2>
+        <p id="authInfo" class="muted">Sign in to sync saved recipes across all your phones.</p>
+        <div id="authForm">
+          <input id="emailInput" type="email" placeholder="Email address" />
+          <input id="passwordInput" type="password" placeholder="Password (min 6 chars)" />
+          <div class="row">
+            <button id="loginBtn">Sign In</button>
+            <button id="signupBtn" class="secondary" style="margin-top:0;">Create Account</button>
+          </div>
+        </div>
+        <button id="logoutBtn" class="danger" style="display:none;">Sign Out</button>
+        <div id="authStatus" class="status"></div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button class="active" data-tab="extract">Extract</button>
+    <button data-tab="saved">Saved</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      getDocs,
+      deleteDoc,
+      doc,
+      serverTimestamp,
+      query,
+      orderBy
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAk1RbtE5KRsPuYoVt7Fq47Jwrn6FNUXIo",
+      authDomain: "chef-creeper.firebaseapp.com",
+      projectId: "chef-creeper",
+      storageBucket: "chef-creeper.firebasestorage.app",
+      messagingSenderId: "984598039840",
+      appId: "1:984598039840:web:8577624fda08fa5717db45",
+      measurementId: "G-19Y2H1WMTK"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let currentRecipe = null;
+
+    // Navigation
+    document.querySelectorAll(".nav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "saved") loadRecipes();
+      });
+    });
+
+    // Gemini Key
+    const geminiKeyInput = document.getElementById("geminiKeyInput");
+    geminiKeyInput.value = localStorage.getItem("gemini_api_key") || "";
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      const k = geminiKeyInput.value.trim();
+      localStorage.setItem("gemini_api_key", k);
+      const s = document.getElementById("keyStatus");
+      s.textContent = k ? "API key saved on this device." : "API key cleared.";
+      s.className = "status ok";
+    });
+
+    // Auth state
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      const badge = document.getElementById("syncBadge");
+      const authInfo = document.getElementById("authInfo");
+      const authForm = document.getElementById("authForm");
+      const logoutBtn = document.getElementById("logoutBtn");
+      if (user) {
+        badge.textContent = "Cloud synced";
+        badge.classList.add("online");
+        authInfo.textContent = "Signed in as " + user.email;
+        authForm.style.display = "none";
+        logoutBtn.style.display = "block";
+      } else {
+        badge.textContent = "Local only";
+        badge.classList.remove("online");
+        authInfo.textContent = "Sign in to sync saved recipes across all your phones.";
+        authForm.style.display = "block";
+        logoutBtn.style.display = "none";
+      }
+      loadRecipes();
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const status = document.getElementById("authStatus");
+      status.textContent = "Signing in...";
+      status.className = "status";
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("emailInput").value.trim(),
+          document.getElementById("passwordInput").value
+        );
+        status.textContent = "Signed in!";
+        status.className = "status ok";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "status error";
+      }
+    });
+
+    document.getElementById("signupBtn").addEventListener("click", async () => {
+      const status = document.getElementById("authStatus");
+      status.textContent = "Creating account...";
+      status.className = "status";
+      try {
+        await createUserWithEmailAndPassword(
+          auth,
+          document.getElementById("emailInput").value.trim(),
+          document.getElementById("passwordInput").value
+        );
+        status.textContent = "Account created!";
+        status.className = "status ok";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "status error";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      document.getElementById("authStatus").textContent = "Signed out.";
+    });
+
+    // Extract with Gemini
+    document.getElementById("extractBtn").addEventListener("click", async () => {
+      const apiKey = localStorage.getItem("gemini_api_key");
+      const status = document.getElementById("extractStatus");
+      const url = document.getElementById("videoUrl").value.trim();
+      const caption = document.getElementById("captionText").value.trim();
+
+      if (!apiKey) {
+        status.textContent = "Add your Gemini API key in Settings first.";
+        status.className = "status error";
+        return;
+      }
+      if (!url && !caption) {
+        status.textContent = "Paste a video link or caption first.";
+        status.className = "status error";
+        return;
+      }
+
+      const btn = document.getElementById("extractBtn");
+      btn.disabled = true;
+      status.textContent = "Extracting ingredients...";
+      status.className = "status";
+
+      const prompt = `Extract a clean recipe from the following cooking video info. Return ONLY valid JSON with this exact shape:
+{"title": "string", "ingredients": ["item 1", "item 2"], "steps": ["step 1", "step 2"]}
+
+Video URL: ${url || "None"}
+Caption/Description: ${caption || "None"}`;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || "Gemini API error");
+
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        const parsed = JSON.parse(raw);
+        currentRecipe = {
+          title: parsed.title || "Untitled Recipe",
+          ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
+          steps: Array.isArray(parsed.steps) ? parsed.steps : [],
+          url
+        };
+        renderRecipe(currentRecipe);
+        status.textContent = "Done!";
+        status.className = "status ok";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "status error";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function renderRecipe(recipe) {
+      document.getElementById("resultCard").style.display = "block";
+      document.getElementById("resTitle").textContent = recipe.title;
+      const ingDiv = document.getElementById("resIngredients");
+      ingDiv.innerHTML = "";
+      recipe.ingredients.forEach((item) => {
+        const row = document.createElement("label");
+        row.className = "ing-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.addEventListener("change", () => row.classList.toggle("done", cb.checked));
+        const span = document.createElement("span");
+        span.textContent = item;
+        row.appendChild(cb);
+        row.appendChild(span);
+        ingDiv.appendChild(row);
+      });
+
+      const stepsDiv = document.getElementById("resSteps");
+      stepsDiv.innerHTML = "";
+      recipe.steps.forEach((step, idx) => {
+        const div = document.createElement("div");
+        div.className = "step-item";
+        div.textContent = `${idx + 1}. ${step}`;
+        stepsDiv.appendChild(div);
+      });
+    }
+
+    // Copy Markdown
+    document.getElementById("copyMdBtn").addEventListener("click", async () => {
+      if (!currentRecipe) return;
+      const md = [
+        `# ${currentRecipe.title}`,
+        currentRecipe.url ? `Source: ${currentRecipe.url}` : "",
+        "",
+        "## Ingredients",
+        ...currentRecipe.ingredients.map((i) => `- [ ] ${i}`),
+        "",
+        "## Steps",
+        ...currentRecipe.steps.map((s, idx) => `${idx + 1}. ${s}`)
+      ].join("\n");
+      await navigator.clipboard.writeText(md);
+      const status = document.getElementById("extractStatus");
+      status.textContent = "Copied as Markdown!";
+      status.className = "status ok";
+    });
+
+    // Save Recipe
+    document.getElementById("saveRecipeBtn").addEventListener("click", async () => {
+      if (!currentRecipe) return;
+      const status = document.getElementById("extractStatus");
+      try {
+        if (currentUser) {
+          await addDoc(collection(db, "users", currentUser.uid, "recipes"), {
+            ...currentRecipe,
+            createdAt: serverTimestamp()
+          });
+          status.textContent = "Saved to Firebase cloud!";
+        } else {
+          const list = JSON.parse(localStorage.getItem("local_recipes") || "[]");
+          list.unshift({ ...currentRecipe, id: Date.now().toString() });
+          localStorage.setItem("local_recipes", JSON.stringify(list));
+          status.textContent = "Saved locally on this device.";
+        }
+        status.className = "status ok";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "status error";
+      }
+    });
+
+    // Load Saved Recipes
+    async function loadRecipes() {
+      const container = document.getElementById("savedList");
+      container.innerHTML = `<p class="muted" style="text-align:center;">Loading...</p>`;
+      let items = [];
+      try {
+        if (currentUser) {
+          const q = query(
+            collection(db, "users", currentUser.uid, "recipes"),
+            orderBy("createdAt", "desc")
+          );
+          const snap = await getDocs(q);
+          items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        } else {
+          items = JSON.parse(localStorage.getItem("local_recipes") || "[]");
+        }
+      } catch (err) {
+        container.innerHTML = `<p class="status error">${err.message}</p>`;
+        return;
+      }
+
+      if (!items.length) {
+        container.innerHTML = `<div class="card"><p class="muted" style="text-align:center; margin:0;">No saved recipes yet.</p></div>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      items.forEach((r) => {
+        const div = document.createElement("div");
+        div.className = "recipe-item";
+        div.innerHTML = `
+          <h3>${escapeHtml(r.title || "Untitled")}</h3>
+          <div class="recipe-meta">${(r.ingredients || []).length} ingredients • ${(r.steps || []).length} steps</div>
+          <div class="row">
+            <button class="secondary view-btn" style="margin-top:0;">Open</button>
+            <button class="danger del-btn" style="margin-top:0;">Delete</button>
+          </div>
+        `;
+        div.querySelector(".view-btn").addEventListener("click", () => {
+          currentRecipe = r;
+          renderRecipe(r);
+          document.querySelector('.nav button[data-tab="extract"]').click();
+        });
+        div.querySelector(".del-btn").addEventListener("click", async () => {
+          if (currentUser) {
+            await deleteDoc(doc(db, "users", currentUser.uid, "recipes", r.id));
+          } else {
+            const list = JSON.parse(localStorage.getItem("local_recipes") || "[]");
+            localStorage.setItem(
+              "local_recipes",
+              JSON.stringify(list.filter((x) => x.id !== r.id))
+            );
+          }
+          loadRecipes();
+        });
+        container.appendChild(div);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[m]));
+    }
+  </script>
+</body>
+</html>
