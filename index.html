@@ -1,14 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
-<link rel="icon" type="image/png" href="Gerald_Recipie_512png.png" />
-  <link rel="apple-touch-icon" href="Gerald_Recipie_512png.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Recipe Book" />
-  <link rel="manifest" href="manifest.json" />
-  <head>
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="Gerald_Recipie_512png.png" />
+  <link rel="apple-touch-icon" href="Gerald_Recipie_512png.png" />
+  <link rel="manifest" href="manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Recipe Book" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#000000" />
   <title>Chef Creeper — Ingredients</title>
@@ -152,10 +151,10 @@
     <!-- EXTRACT TAB -->
     <section id="tab-extract" class="tab-panel active">
       <div class="card">
-        <label for="videoUrl">Video link (TikTok, Reels, Shorts)</label>
+        <label for="videoUrl">Paste your culinary masterpiece</label>
         <input id="videoUrl" type="url" placeholder="Paste video link here..." />
-        <label for="captionText">Caption / recipe description (paste if available)</label>
-        <textarea id="captionText" placeholder="Paste the video caption, description, or ingredients list here for best accuracy..."></textarea>
+        <label for="captionText">Caption / recipe description (optional)</label>
+        <textarea id="captionText" placeholder="Paste the video caption, description, or notes here if you have them..."></textarea>
         <button id="extractBtn">Extract Ingredients</button>
         <div id="extractStatus" class="status"></div>
       </div>
@@ -181,16 +180,8 @@
     <!-- SETTINGS TAB -->
     <section id="tab-settings" class="tab-panel">
       <div class="card">
-        <h2 style="font-size:1rem; margin-bottom:6px;">Gemini API Key</h2>
-        <p class="muted">Stored only on this device. Get your free key from Google AI Studio.</p>
-        <input id="geminiKeyInput" type="password" placeholder="AIza..." />
-        <button id="saveKeyBtn">Save API Key</button>
-        <div id="keyStatus" class="status"></div>
-      </div>
-
-      <div class="card">
         <h2 style="font-size:1rem; margin-bottom:6px;">Cloud Sync (Firebase)</h2>
-        <p id="authInfo" class="muted">Sign in to sync saved recipes across all your phones.</p>
+        <p id="authInfo" class="muted">Sign in to sync saved recipes across all your devices.</p>
         <div id="authForm">
           <input id="emailInput" type="email" placeholder="Email address" />
           <input id="passwordInput" type="password" placeholder="Password (min 6 chars)" />
@@ -232,6 +223,8 @@
       orderBy
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
+    const BACKEND_URL = "https://recipe-backend-vjfa.onrender.com/extract";
+
     const firebaseConfig = {
       apiKey: "AIzaSyAk1RbtE5KRsPuYoVt7Fq47Jwrn6FNUXIo",
       authDomain: "chef-creeper.firebaseapp.com",
@@ -260,17 +253,6 @@
       });
     });
 
-    // Gemini Key
-    const geminiKeyInput = document.getElementById("geminiKeyInput");
-    geminiKeyInput.value = localStorage.getItem("gemini_api_key") || "";
-    document.getElementById("saveKeyBtn").addEventListener("click", () => {
-      const k = geminiKeyInput.value.trim();
-      localStorage.setItem("gemini_api_key", k);
-      const s = document.getElementById("keyStatus");
-      s.textContent = k ? "API key saved on this device." : "API key cleared.";
-      s.className = "status ok";
-    });
-
     // Auth state
     onAuthStateChanged(auth, (user) => {
       currentUser = user;
@@ -287,7 +269,7 @@
       } else {
         badge.textContent = "Local only";
         badge.classList.remove("online");
-        authInfo.textContent = "Sign in to sync saved recipes across all your phones.";
+        authInfo.textContent = "Sign in to sync saved recipes across all your devices.";
         authForm.style.display = "block";
         logoutBtn.style.display = "none";
       }
@@ -335,18 +317,12 @@
       document.getElementById("authStatus").textContent = "Signed out.";
     });
 
-    // Extract with Gemini
+    // Extract via Render backend
     document.getElementById("extractBtn").addEventListener("click", async () => {
-      const apiKey = localStorage.getItem("gemini_api_key");
       const status = document.getElementById("extractStatus");
       const url = document.getElementById("videoUrl").value.trim();
       const caption = document.getElementById("captionText").value.trim();
 
-      if (!apiKey) {
-        status.textContent = "Add your Gemini API key in Settings first.";
-        status.className = "status error";
-        return;
-      }
       if (!url && !caption) {
         status.textContent = "Paste a video link or caption first.";
         status.className = "status error";
@@ -355,38 +331,28 @@
 
       const btn = document.getElementById("extractBtn");
       btn.disabled = true;
-      status.textContent = "Extracting ingredients...";
+      status.textContent = "Downloading & watching video... (first run can take ~30–60s)";
       status.className = "status";
 
-      const prompt = `Extract a clean recipe from the following cooking video info. Return ONLY valid JSON with this exact shape:
-{"title": "string", "ingredients": ["item 1", "item 2"], "steps": ["step 1", "step 2"]}
-
-Video URL: ${url || "None"}
-Caption/Description: ${caption || "None"}`;
-
       try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          }
-        );
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error?.message || "Gemini API error");
+        const res = await fetch(BACKEND_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, caption })
+        });
 
-        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-        const parsed = JSON.parse(raw);
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `Server error (${res.status})`);
+        }
+
         currentRecipe = {
-          title: parsed.title || "Untitled Recipe",
-          ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
-          steps: Array.isArray(parsed.steps) ? parsed.steps : [],
+          title: data.title || "Untitled Recipe",
+          ingredients: Array.isArray(data.ingredients) ? data.ingredients : [],
+          steps: Array.isArray(data.steps) ? data.steps : [],
           url
         };
+
         renderRecipe(currentRecipe);
         status.textContent = "Done!";
         status.className = "status ok";
